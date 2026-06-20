@@ -1,0 +1,64 @@
+services:
+# --- FRONTEND (Nginx) ---
+  forma-frontend:
+    build:
+      context: ./frontend
+      dockerfile: ./Dockerfile
+    container_name: forma-frontend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - forma-backend
+
+  # --- BACKEND (Go) ---
+  forma-backend:
+    build:
+      context: ./backend
+      dockerfile: ./Dockerfile
+    container_name: forma-backend
+    env_file:
+      - ./.env
+    environment:
+      - POSTGRES_HOST=forma-postgres
+    depends_on:
+      forma-postgres:
+        condition: service_healthy
+      forma-migrator:
+        condition: service_completed_successfully
+
+  # --- DATABASE (PostgreSQL) ---
+  forma-postgres:
+    image: postgres:18-alpine
+    container_name: forma-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DATABASE}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DATABASE}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --- MIGRATOR (Golang Migrate) ---
+  forma-migrator:
+    image: migrate/migrate:v4.19.1
+    volumes:
+      - ./backend/migrations:/migrations
+    command:
+      - -path=/migrations/
+      - -database=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@forma-postgres:5432/${POSTGRES_DATABASE}?sslmode=disable
+      - up
+    depends_on:
+      forma-postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

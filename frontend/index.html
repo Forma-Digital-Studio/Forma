@@ -227,17 +227,47 @@
     grow();
   });
 
-  // fake form submit
+// REAL form submit to backend
   var form = document.getElementById('lead-form');
   if (form) form.addEventListener('submit', function (e) {
     e.preventDefault();
-    var ok = document.getElementById('form-ok');
-    ok.classList.add('is-visible');
     var submitBtn = form.querySelector('button[type=submit]');
-    splashBurst(submitBtn);
-    var lang = (window.I18n && window.I18n.get()) || 'ru';
-    submitBtn.textContent =
-      lang === 'en' ? 'Request sent' : 'Заявка отправлена';
+    var originalText = submitBtn.textContent;
+    submitBtn.textContent = 'Отправка...';
+    submitBtn.disabled = true; // блокируем кнопку от двойного клика
+
+    // Собираем данные из полей
+    var payload = {
+      username: document.getElementById('f-name').value,
+      email: document.getElementById('f-mail').value,
+      description: document.getElementById('f-msg').value
+    };
+
+    // Отправляем на бэкенд
+    fetch('/api/save/request', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    })
+    .then(function(response) {
+      if (!response.ok) throw new Error('Ошибка сервера');
+      
+      // Показываем красивую галочку и анимацию брызг
+      var ok = document.getElementById('form-ok');
+      ok.classList.add('is-visible');
+      splashBurst(submitBtn);
+      
+      var lang = (window.I18n && window.I18n.get()) || 'ru';
+      submitBtn.textContent = lang === 'en' ? 'Request sent' : 'Заявка отправлена';
+      form.reset(); // очищаем поля формы
+    })
+    .catch(function(error) {
+      alert('Произошла ошибка при отправке. Пожалуйста, попробуйте позже.');
+      submitBtn.textContent = originalText;
+      submitBtn.disabled = false;
+    });
   });
 
   // ---- "Брызги": capsule droplets fly out radially from the button ----

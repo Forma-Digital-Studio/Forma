@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"forma/internal/core/config"
 	corePostgres "forma/internal/core/repository/postgres"
+	"forma/internal/core/transport/http/middleware"
 	"forma/internal/core/transport/http/server"
 	requestPostgres "forma/internal/features/request/repository/postgres"
 	"forma/internal/features/request/service"
@@ -18,6 +20,7 @@ import (
 )
 
 func main() {
+	cfg := config.NewConfigMust()
 	time.Local = time.UTC
 
 	ctx, cancel := signal.NotifyContext(
@@ -37,6 +40,8 @@ func main() {
 
 	validate := validator.New()
 	router := chi.NewRouter()
+
+	router.Use(middleware.Auth(cfg.SecretToken))
 
 	requestPostgresRepository := requestPostgres.NewRepo(postgresCli)
 	requestService := service.New(requestPostgresRepository)
